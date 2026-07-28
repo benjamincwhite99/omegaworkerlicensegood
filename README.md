@@ -9,10 +9,11 @@ commercial allowlist.
 
 The dedicated WSL GPU runtime is assembled and passes the strict 155-package
 allowlist, CUDA import smoke trace, checkpoint hash lock, and repository tests.
-Phoenix plus two additional phone-video acceptance runs still must pass before
-deployment. The current generalized Phoenix run also remains below both
-silhouette-parity thresholds, so this repository is **pre-production**. The
-existing system-wide geometry and ReconViaGen environments are
+The first complete `omega-detail-v2` Phoenix run passed its enforced local
+silhouette, topology, artifact-hash, source/model-lock, and import-trace gates.
+Phoenix plus two additional phone-video acceptance runs and blind clay review
+still must pass before deployment, so this repository remains
+**pre-production**. The existing system-wide geometry and ReconViaGen environments are
 deliberately rejected because they contain `nvdiffrast`; the latter also
 contains `dreamsim`.
 
@@ -45,4 +46,5 @@ model revisions, changed hashes, undeclared packages, and any network-enabled
 inference stage.
 
 See [architecture](docs/ARCHITECTURE.md), [licensing](docs/LICENSING.md), and
-[validation](docs/VALIDATION.md).
+[validation](docs/VALIDATION.md). See the [r10 Phoenix run record](docs/RUN-RESULTS-2026-07-28.md)
+for what passed, what was rejected, and remaining promotion work.

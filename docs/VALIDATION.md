@@ -29,7 +29,22 @@ The immutable HQ assets may be introduced only after the production STL and
 manifest have been frozen. Phoenix plus two other ordinary phone videos must
 pass before the worker can be marked production-ready.
 
-## Current evidence (2026-07-27)
+## Current evidence (2026-07-28)
+
+`omega-detail-v2-phoenix-20260728-r10` completed and `verify-run` accepted its
+schema-v2 manifest. It achieved selection median IoU `0.882790` and held-out
+median IoU `0.879342`, above the locally enforced thresholds. Its final mesh is
+an exact 500,000-triangle, one-component, watertight, winding-consistent STL,
+with MeshFix unused. This replaces the earlier diagnostic result below as the
+current Phoenix worker evidence. Full artifact paths, hashes, rejected attempts,
+and remaining limits are recorded in
+[the r10 run record](RUN-RESULTS-2026-07-28.md).
+
+The worker remains pre-production: blind clay review, frozen HQ distance
+comparison, and two additional ordinary phone-video passes remain required for
+promotion.
+
+## Superseded diagnostic evidence (2026-07-27)
 
 The fresh, production-blind Phoenix diagnostic completed masks, VGGT,
 ReconViaGen/TRELLIS proposals, photometric depth, DA3-BASE, MapAnything-Apache,
