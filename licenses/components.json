@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "components": [
+    {"type":"library","name":"numpy","version":"2.4.4","spdx":"BSD-3-Clause","source":"https://github.com/numpy/numpy"},
+    {"type":"library","name":"Pillow","version":"12.2.0","spdx":"HPND","source":"https://github.com/python-pillow/Pillow"},
+    {"type":"library","name":"scipy","version":"1.17.1","spdx":"BSD-3-Clause","source":"https://github.com/scipy/scipy"},
+    {"type":"library","name":"cumm-cu126","version":"0.7.11","spdx":"Apache-2.0","source":"https://github.com/FindDefinition/cumm"},
+    {"type":"library","name":"spconv-cu126","version":"2.3.8","spdx":"Apache-2.0","source":"https://github.com/traveller59/spconv"},
+    {"type":"library","name":"open3d","version":"0.19.0","spdx":"MIT","source":"https://github.com/isl-org/Open3D"},
+    {"type":"library","name":"opencv-python-headless","version":"5.0.0.93","spdx":"Apache-2.0","source":"https://github.com/opencv/opencv-python"},
+    {"type":"library","name":"FFmpeg-bundled-with-opencv","version":"avcodec-62.28.101","spdx":"LGPL-2.1-only","source":"opencv-python-headless LICENSE-3RD-PARTY.txt"},
+    {"type":"library","name":"scikit-image","version":"0.26.0","spdx":"BSD-3-Clause","source":"https://github.com/scikit-image/scikit-image"},
+    {"type":"library","name":"trimesh","version":"4.12.2","spdx":"MIT","source":"https://github.com/mikedh/trimesh"},
+    {"type":"library","name":"torch","version":"2.12.1","spdx":"BSD-3-Clause","source":"https://github.com/pytorch/pytorch"},
+    {"type":"library","name":"torchvision","version":"0.27.1","spdx":"BSD-3-Clause","source":"https://github.com/pytorch/vision"},
+    {"type":"library","name":"utils3d","version":"9a4eb15e4021b67b12c460c7057d642626897ec8","spdx":"MIT","source":"https://github.com/EasternJournalist/utils3d"},
+    {"type":"library","name":"manifold3d","version":"3.5.2","spdx":"Apache-2.0","source":"https://github.com/elalish/manifold"},
+    {"type":"library","name":"transformers","version":"5.13.0","spdx":"Apache-2.0","source":"https://github.com/huggingface/transformers"},
+    {"type":"library","name":"huggingface-hub","version":"1.22.0","spdx":"Apache-2.0","source":"https://github.com/huggingface/huggingface_hub"},
+    {"type":"library","name":"kornia","version":"0.8.3","spdx":"Apache-2.0","source":"https://github.com/kornia/kornia"},
+    {"type":"library","name":"uniception","version":"0.1.7+802ebc1783d71bbaa9d139c88d87d062ad18ce62","spdx":"BSD-3-Clause","source":"https://github.com/castacks/UniCeption/tree/802ebc1783d71bbaa9d139c88d87d062ad18ce62"},
+    {"type":"library","name":"jaxtyping","version":"0.3.11","spdx":"MIT","source":"https://github.com/patrick-kidger/jaxtyping"},
+    {"type":"library","name":"wadler-lindig","version":"0.1.7","spdx":"Apache-2.0","source":"https://github.com/patrick-kidger/wadler_lindig"},
+    {"type":"framework","name":"ReconViaGen","version":"f6720923260927333e22761fa722144d214733d9","spdx":"MIT","source":"https://github.com/GAP-LAB-CUHK-SZ/ReconViaGen"},
+    {"type":"framework","name":"TRELLIS","version":"442aa1e1afb9014e80681d3bf604e8d728a86ee7","spdx":"MIT","source":"https://github.com/microsoft/TRELLIS"},
+    {"type":"library","name":"FlexiCubes-modified","version":"4cc7d6c3d0cee83c011ce36721b81adff0dd7db6","spdx":"Apache-2.0","source":"https://github.com/nv-tlabs/FlexiCubes"},
+    {"type":"framework","name":"Depth-Anything-3","version":"3d835ec1a5802d64a8b8b15f817a1ab54809bfe4","spdx":"Apache-2.0","source":"https://github.com/ByteDance-Seed/depth-anything-3"},
+    {"type":"framework","name":"map-anything","version":"c845b8f4f6cde0c20aecd87573656c3f69f5b2b0","spdx":"Apache-2.0","source":"https://github.com/facebookresearch/map-anything"}
+    ,{"type":"framework","name":"DINOv2-inference","version":"7764ea0f912e53c92e82eb78a2a1631e92725fc8","spdx":"Apache-2.0","source":"https://github.com/facebookresearch/dinov2"}
+  ]
+}

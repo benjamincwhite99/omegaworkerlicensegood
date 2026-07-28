@@ -1,0 +1,26 @@
+name: compliance
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e '.[geometry,dev]'
+      - run: ruff check .
+      - run: pytest -q
+      - run: omegaworker audit-licenses --repository-only
+      - name: Prohibit floating or noncommercial runtime references
+        run: |
+          ! grep -R -n -E '^[[:space:]]*(from|import)[[:space:]]+(nvdiffrast|dreamsim|dust3r|mast3r|dsine|pi3x?|pycolmap)' src workers
+          ! grep -R -n -E 'facebook/map-anything($|[^-])|DA3-(GIANT|LARGE|NESTED)' src workers

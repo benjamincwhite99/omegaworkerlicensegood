@@ -1,0 +1,36 @@
+diff --git a/src/depth_anything_3/utils/pose_align.py b/src/depth_anything_3/utils/pose_align.py
+--- a/src/depth_anything_3/utils/pose_align.py
++++ b/src/depth_anything_3/utils/pose_align.py
+@@ -15,5 +15,4 @@ from typing import List
+ import numpy as np
+ import torch
+-from evo.core.trajectory import PosePath3D
+ 
+ from depth_anything_3.utils.geometry import affine_inverse, affine_inverse_np
+@@ -78,8 +77,22 @@ def _poses_from_ext(ext_ref, ext_est):
+ 
+ 
+ def _umeyama_sim3_from_paths(pose_ref, pose_est):
+-    path_ref = PosePath3D(poses_se3=pose_ref.copy())
+-    path_est = PosePath3D(poses_se3=pose_est.copy())
+-    r, t, s = path_est.align(path_ref, correct_scale=True)
+-    pose_est_aligned = np.stack(path_est.poses_se3)
++    reference = pose_ref[:, :3, 3]
++    estimated = pose_est[:, :3, 3]
++    mean_reference = reference.mean(axis=0)
++    mean_estimated = estimated.mean(axis=0)
++    centered_reference = reference - mean_reference
++    centered_estimated = estimated - mean_estimated
++    covariance = centered_reference.T @ centered_estimated / len(reference)
++    u, singular_values, vt = np.linalg.svd(covariance)
++    sign = np.ones(3)
++    if np.linalg.det(u @ vt) < 0:
++        sign[-1] = -1
++    r = u @ np.diag(sign) @ vt
++    variance = np.mean(np.sum(centered_estimated ** 2, axis=1))
++    if variance <= np.finfo(float).eps:
++        raise ValueError("estimated camera centers are degenerate")
++    s = float(np.sum(singular_values * sign) / variance)
++    t = mean_reference - s * (r @ mean_estimated)
++    pose_est_aligned = _apply_sim3_to_poses(pose_est, r, t, s)
+     return r, t, s, pose_est_aligned

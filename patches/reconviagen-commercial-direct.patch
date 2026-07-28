@@ -1,0 +1,54 @@
+diff --git a/trellis/pipelines/samplers/flow_euler.py b/trellis/pipelines/samplers/flow_euler.py
+--- a/trellis/pipelines/samplers/flow_euler.py
++++ b/trellis/pipelines/samplers/flow_euler.py
+@@ -8,7 +8,5 @@ from .guidance_interval_mixin import GuidanceIntervalSamplerMixin
+ import math
+ from trellis.modules.spatial import patchify, unpatchify
+-from trellis.utils import render_utils, postprocessing_utils
+-from trellis.utils import loss_utils
+ import trellis.modules.sparse as sp
+ import torch.nn.functional as F
+ 
+@@ -217,2 +215,3 @@ class FlowEulerSampler(Sampler):
+         """
++        from trellis.utils import loss_utils, render_utils
+         torch.cuda.empty_cache()
+diff --git a/trellis/pipelines/trellis_image_to_3d.py b/trellis/pipelines/trellis_image_to_3d.py
+--- a/trellis/pipelines/trellis_image_to_3d.py
++++ b/trellis/pipelines/trellis_image_to_3d.py
+@@ -18,8 +18,5 @@ from typing import *
+ from scipy.spatial.transform import Rotation
+ from transformers import AutoModelForImageSegmentation
+-import rembg
+-# for app_refine.py, please uncomment these lines
+-from dreamsim import dreamsim 
+ from tqdm import tqdm
+ 
+ def export_point_cloud(xyz, color):
+@@ -1138,4 +1135,5 @@ class TrellisVGGTTo3DPipeline(TrellisImageTo3DPipeline):
+         args = pipeline._pretrained_args
+         new_pipeline.VGGT_dtype = torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
+-        VGGT_model = VGGT.from_pretrained("Stable-X/vggt-object-v0-1")
++        object_model_path = os.environ["OMEGA_VGGT_OBJECT_MODEL_PATH"]
++        VGGT_model = VGGT.from_pretrained(object_model_path)
+         new_pipeline.VGGT_model = VGGT_model.to(new_pipeline.device)
+@@ -1150,5 +1148,7 @@ class TrellisVGGTTo3DPipeline(TrellisImageTo3DPipeline):
+ 
++        birefnet_path = os.environ["OMEGA_BIREFNET_MODEL_PATH"]
+         new_pipeline.birefnet_model = AutoModelForImageSegmentation.from_pretrained(
+-            'ZhengPeng7/BiRefNet',
+-            trust_remote_code=True
++            birefnet_path,
++            trust_remote_code=True,
++            local_files_only=True,
+         ).to(new_pipeline.device)
+@@ -1167,8 +1167,4 @@ class TrellisVGGTTo3DPipeline(TrellisImageTo3DPipeline):
+         new_pipeline._init_image_cond_model(args['image_cond_model'])
+ 
+-        # for app_refine.py, please uncomment these lines
+-        os.makedirs("weights", exist_ok=True)
+-        model, _ = dreamsim(pretrained=True, device=new_pipeline.device, dreamsim_type="dino_vitb16", cache_dir="weights/dreamsim")
+-        new_pipeline.dreamsim_model = model
+-        new_pipeline.dreamsim_model.eval()
++        new_pipeline.dreamsim_model = None
+         new_pipeline.low_vram = False

@@ -1,0 +1,10 @@
+FlexiCubes modified mesh extraction files
+Source revision: 4cc7d6c3d0cee83c011ce36721b81adff0dd7db6
+Upstream: https://github.com/nv-tlabs/FlexiCubes
+SPDX-License-Identifier: Apache-2.0
+Copyright (c) NVIDIA Corporation and affiliates. All rights reserved.
+
+The files used by the TRELLIS mesh decoder are modified from FlexiCubes.
+They remain governed by Apache License 2.0. The complete license text is
+provided beside this notice as APACHE-2.0.txt. Local patches are identified in
+the repository patch bundle and source-runtime hash lock.

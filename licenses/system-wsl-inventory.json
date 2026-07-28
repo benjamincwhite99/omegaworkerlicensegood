@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-07-27",
+  "scope": "read-only system-wide WSL inspection",
+  "host": {
+    "distro": "Ubuntu-24.04",
+    "kernel": "6.18.33.2-microsoft-standard-WSL2",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "driver": "610.62"
+  },
+  "environments": [
+    {
+      "python": "/home/ben/aiworker/.venv/bin/python",
+      "production_eligible": false,
+      "forbidden_distributions_found": ["nvdiffrast", "nvdiffrec_render"],
+      "note": "Legacy geometry environment; do not reuse."
+    },
+    {
+      "python": "/home/ben/.venvs/reconviagen-sm120/bin/python",
+      "production_eligible": false,
+      "forbidden_distributions_found": ["nvdiffrast", "dreamsim"],
+      "note": "Legacy ReconViaGen environment; do not reuse."
+    }
+  ],
+  "verified_sources": {
+    "/home/ben/reconviagen": "f6720923260927333e22761fa722144d214733d9"
+  },
+  "verified_cached_model_revisions": {
+    "facebook/VGGT-1B-Commercial": "ebb29a532abe92960eeb6903a5530f16990ef4ab",
+    "Stable-X/vggt-object-v0-1": "aac569c280b52ccda1c84a81cd0e27e947bc2cf5",
+    "Stable-X/trellis-vggt-v0-2": "647659a5ad5fbf67e22793e7b5e2cee4b30c5d13",
+    "ZhengPeng7/BiRefNet": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4",
+    "depth-anything/DA3-BASE": "f4a6c9b3c95e41c82048423d3493a81ec3fa810e",
+    "facebook/map-anything-apache": "00f9c245bbcb60522d1ed7f9e9d88462c6e3f38a"
+  },
+  "verified_checkpoint_sha256": {
+    "facebook/map-anything-apache/model.safetensors": "fa06c0fdccefc5048e072c85935d5789b1e36b307f3859033c17f9dcb9fd5201"
+  }
+}

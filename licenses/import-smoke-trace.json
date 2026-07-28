@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "kind": "clean-gpu-import-smoke-trace",
+  "torch": "2.12.1+cu132",
+  "cuda_available": true,
+  "forbidden_loaded": [],
+  "module_count": 5653
+}

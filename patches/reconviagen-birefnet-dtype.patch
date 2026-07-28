@@ -1,0 +1,21 @@
+diff --git a/trellis/pipelines/trellis_image_to_3d.py b/trellis/pipelines/trellis_image_to_3d.py
+--- a/trellis/pipelines/trellis_image_to_3d.py
++++ b/trellis/pipelines/trellis_image_to_3d.py
+@@ -334,13 +334,16 @@ class TrellisImageTo3DPipeline(Pipeline):
+     def _get_birefnet_mask(self, image: Image.Image) -> np.ndarray:
+         """Get object mask using BiRefNet"""
+         image_size = (1024, 1024)
+         transform_image = transforms.Compose([
+             transforms.Resize(image_size),
+             transforms.ToTensor(),
+             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+         ])
+         
+-        input_images = transform_image(image).unsqueeze(0).to(self.device)
++        model_dtype = next(self.birefnet_model.parameters()).dtype
++        input_images = transform_image(image).unsqueeze(0).to(
++            device=self.device, dtype=model_dtype
++        )
+         
+         with torch.no_grad():
+             preds = self.birefnet_model(input_images)[-1].sigmoid().cpu()

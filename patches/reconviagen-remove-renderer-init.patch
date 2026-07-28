@@ -1,0 +1,10 @@
+diff --git a/trellis/__init__.py b/trellis/__init__.py
+--- a/trellis/__init__.py
++++ b/trellis/__init__.py
+@@ -1,6 +1,5 @@
+ from . import models
+ from . import modules
+ from . import pipelines
+-from . import renderers
+ from . import representations
+ from . import utils

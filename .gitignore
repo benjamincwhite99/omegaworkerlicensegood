@@ -1,0 +1,17 @@
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+artifacts/
+checkpoints/
+vendor/
+weights/
+*.ply
+*.stl
+*.glb
+*.npz
+*.npy
+*.mp4
+*.mov
+
