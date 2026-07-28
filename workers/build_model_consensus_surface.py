@@ -88,16 +88,25 @@ def main() -> int:
     parser.add_argument("--stride", type=int, default=8)
     parser.add_argument("--agreement-fraction", type=float, default=0.012)
     parser.add_argument("--poisson-depth", type=int, default=10)
+    parser.add_argument("--include-frame", action="append", default=[])
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(args.output)
     if args.stride < 2 or not 0 < args.agreement_fraction < 0.1:
         raise ValueError("invalid consensus settings")
     run = PersistedVggtRun.load(args.envelope)
-    names = [frame.frame_name for frame in run.frames]
+    requested = set(args.include_frame)
+    known = {frame.frame_name for frame in run.frames}
+    unknown = requested - known
+    if unknown:
+        raise ValueError(f"unknown consensus frames: {sorted(unknown)}")
+    frames = [frame for frame in run.frames if not requested or frame.frame_name in requested]
+    if len(frames) < 4:
+        raise ValueError("consensus requires at least four included frames")
+    names = [frame.frame_name for frame in frames]
 
     vggt_points = []
-    for frame in run.frames:
+    for frame in frames:
         depth = np.load(frame.depth_path)
         confidence = np.load(frame.confidence_path)
         with Image.open(args.masks_dir.resolve() / frame.frame_name) as image:
@@ -123,7 +132,7 @@ def main() -> int:
     da3, _ = load_observation_points(args.da3_dir.resolve(), names, stride=args.stride)
     map_points, map_cameras = load_observation_points(args.mapanything_dir.resolve(), names, stride=args.stride)
     source_centers = np.stack([camera_center(value) for value in map_cameras])
-    target_centers = np.stack([camera_center(frame.camera.world_to_camera) for frame in run.frames])
+    target_centers = np.stack([camera_center(frame.camera.world_to_camera) for frame in frames])
     rotation, scale, translation = align_similarity(source_centers, target_centers)
     map_points = scale * map_points @ rotation + translation
 
@@ -139,7 +148,11 @@ def main() -> int:
         paired = np.full_like(vggt, np.nan)
         paired[accepted] = source[index[accepted]]
         neighbors.append(paired)
-    accepted = support >= 2
+    # Photometric refinement is derived from VGGT and therefore cannot alone
+    # count as independent confirmation.  Keep only points also confirmed by
+    # DA3 or MapAnything, with two total supporting sources.
+    independent = np.isfinite(neighbors[1]).all(axis=1) | np.isfinite(neighbors[2]).all(axis=1)
+    accepted = (support >= 2) & independent
     if int(accepted.sum()) < 5_000:
         raise RuntimeError(f"model consensus retained too few points: {int(accepted.sum())}")
     stack = np.stack([vggt, *neighbors])
@@ -158,7 +171,6 @@ def main() -> int:
     bounds = cloud.get_axis_aligned_bounding_box()
     bounds = bounds.scale(1.03, bounds.get_center())
     mesh = mesh.crop(bounds)
-    mesh = mesh.filter_smooth_taubin(number_of_iterations=10)
     mesh.compute_vertex_normals()
     clusters, triangles, _ = mesh.cluster_connected_triangles()
     labels, counts = np.asarray(clusters), np.asarray(triangles)
@@ -176,7 +188,7 @@ def main() -> int:
         "status": "succeeded",
         "inputs": {"vggt":len(vggt),"photometric":len(photometric),"da3":len(da3),"mapanything":len(map_points)},
         "alignment": {"mapanything_scale":scale,"camera_center_error_p95":float(np.quantile(np.linalg.norm(scale * source_centers @ rotation + translation - target_centers, axis=1), 0.95))},
-        "settings": {"stride":args.stride,"agreement_fraction":args.agreement_fraction,"agreement_radius":radius,"minimum_models":2,"poisson_depth":args.poisson_depth},
+        "settings": {"stride":args.stride,"agreement_fraction":args.agreement_fraction,"agreement_radius":radius,"minimum_models":2,"independent_model_confirmation":True,"poisson_depth":args.poisson_depth,"included_frames":names,"global_taubin_smoothing":False},
         "retained_points": int(len(consensus)),
         "mesh_vertices": int(len(mesh.vertices)),
         "mesh_triangles": int(len(mesh.triangles)),

@@ -134,12 +134,14 @@ def main() -> int:
     parser.add_argument("--magnitude-weight", type=float, default=0.25)
     parser.add_argument("--relative-tolerance", type=float, default=1e-7)
     parser.add_argument("--maximum-iterations", type=int, default=1000)
+    parser.add_argument("--minimum-carrier-triangles", type=int, default=1_000_000)
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(f"immutable output already exists: {args.output}")
     if (
         args.maximum_match_distance <= 0
         or args.maximum_displacement <= 0
+        or args.minimum_carrier_triangles < 10_000
         or not 0 <= args.minimum_normal_dot <= 1
     ):
         raise ValueError("invalid mapping settings")
@@ -151,6 +153,18 @@ def main() -> int:
     target_path = args.target_surface.resolve()
     carrier = trimesh.load(carrier_path, force="mesh", process=True)
     target = trimesh.load(target_path, force="mesh", process=True)
+    subdivision_iterations = 0
+    if len(carrier.faces) < args.minimum_carrier_triangles:
+        legacy_carrier = o3d.geometry.TriangleMesh(
+            o3d.utility.Vector3dVector(np.asarray(carrier.vertices)),
+            o3d.utility.Vector3iVector(np.asarray(carrier.faces)),
+        )
+        while len(legacy_carrier.triangles) < args.minimum_carrier_triangles:
+            legacy_carrier = legacy_carrier.subdivide_midpoint(number_of_iterations=1)
+            subdivision_iterations += 1
+        carrier = trimesh.Trimesh(
+            np.asarray(legacy_carrier.vertices), np.asarray(legacy_carrier.triangles), process=True
+        )
     before = mesh_metrics(carrier)
     if not carrier.is_watertight or not carrier.is_winding_consistent:
         raise RuntimeError("carrier failed topology gate")
@@ -255,6 +269,7 @@ def main() -> int:
             "output": str(args.output),
         },
         "mapping": {
+            "carrier_subdivision_iterations": subdivision_iterations,
             "supported_vertex_fraction": float(supported.mean()),
             "confidence_mean_supported": float(confidence[supported].mean()),
             "match_distance_p50": float(np.median(distance[supported])),

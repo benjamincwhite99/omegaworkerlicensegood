@@ -10,6 +10,7 @@ from workers.attach_supported_tubes import (
     patch_shape_metrics,
     passes_final_topology_gate,
     principal_segment_samples,
+    tapered_elliptical_profile,
     select_anchor_indices,
     select_patch_ids,
 )
@@ -63,6 +64,16 @@ def test_principal_segment_samples_rejects_off_axis_scatter() -> None:
     assert np.ptp(segment[:, 0]) > 3.9
     assert np.linalg.matrix_rank(segment - segment[0], tol=1e-10) == 1
     assert np.ptp(segment[:, 1]) < np.ptp(points[:, 1])
+
+
+def test_tapered_elliptical_profile_is_bounded_by_evidence() -> None:
+    points = np.array([[x, 0.04 * (1 + x), 0.01] for x in np.linspace(0.0, 1.0, 21)])
+    centerline = np.column_stack((np.linspace(0.0, 1.0, 11), np.zeros(11), np.zeros(11)))
+    radii, basis, axis = tapered_elliptical_profile(points, centerline, 0.05)
+    assert radii.shape == (11, 2)
+    assert np.all(radii >= 0.05 * 0.45)
+    assert np.all(radii <= 0.05 * 1.5)
+    np.testing.assert_allclose(basis.T @ axis, [0.0, 0.0], atol=1e-10)
 
 
 def test_overlap_anchor_extends_past_surface_toward_carrier() -> None:

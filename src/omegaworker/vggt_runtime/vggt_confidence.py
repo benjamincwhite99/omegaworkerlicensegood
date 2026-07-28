@@ -87,6 +87,10 @@ def filter_depth(depth: np.ndarray, confidence: np.ndarray, cfg: ConfidenceConfi
             if pooled_confidence is None:
                 raise ValueError("per_frame_percentile=False requires pooled_confidence")
             threshold = float(np.percentile(pooled_confidence, cfg.percentile))
+    elif cfg.mode == "masked_percentile":
+        if existing_mask is None or not np.any(existing_mask):
+            raise ValueError("masked_percentile requires a non-empty existing mask")
+        threshold = float(np.percentile(confidence[np.asarray(existing_mask, dtype=bool)], cfg.percentile))
     else:
         raise ValueError(f"unknown ConfidenceConfig.mode: {cfg.mode!r}")
 

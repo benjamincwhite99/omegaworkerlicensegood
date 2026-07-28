@@ -23,7 +23,7 @@ def main() -> int:
     parser.add_argument("--masks-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--max-frames", type=int, default=48)
-    parser.add_argument("--confidence-threshold", type=float, default=3.0)
+    parser.add_argument("--confidence-percentile", type=float, default=65.0)
     args = parser.parse_args()
     if os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("OMEGA_NETWORK_DISABLED") != "1":
         raise RuntimeError("VGGT must run offline with the network guard enabled")
@@ -33,6 +33,8 @@ def main() -> int:
     output = args.output_dir.resolve()
     if output.exists():
         raise FileExistsError(output)
+    if not 0.0 < args.confidence_percentile < 100.0:
+        raise ValueError("confidence percentile must be between 0 and 100")
     images_dir, predictions_dir = output / "input_images", output / "predictions"
     images_dir.mkdir(parents=True)
     paths = sorted(path for path in args.frames_dir.resolve().iterdir() if path.suffix.lower() in {".jpg", ".jpeg", ".png"})
@@ -58,7 +60,7 @@ def main() -> int:
         predictions.extrinsics,
         predictions.intrinsics,
         predictions.image_size,
-        cfg={"confidence_mode":"absolute","confidence_threshold":args.confidence_threshold,"min_valid_ratio":0.005,"erode_px":1,"use_existing_mask":True},
+        cfg={"confidence_mode":"masked_percentile","confidence_percentile":args.confidence_percentile,"min_valid_ratio":0.005,"erode_px":1,"use_existing_mask":True},
         existing_masks=masks,
     )
     import open3d as o3d
@@ -74,6 +76,8 @@ def main() -> int:
         "revision": EXPECTED_REVISION,
         "offline": True,
         "frame_count": len(predictions.frame_names),
+        "confidence_mode": "masked_percentile",
+        "confidence_percentile": args.confidence_percentile,
         "native_mesh": str(native),
         "native_vertices": len(mesh.vertices),
         "native_triangles": len(mesh.triangles),

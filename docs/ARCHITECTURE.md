@@ -2,14 +2,39 @@
 
 ## Production graph
 
-`video -> 48 frames -> BiRefNet masks -> commercial VGGT envelope -> clean and
-masked ReconViaGen proposals -> VGGT/photometric/DA3/MapAnything consensus ->
-screened graph fit -> odd/even donor validation -> local tube attachment ->
-exact-500K export -> clay renders and manifest`
+`video -> 144 candidate frames -> BiRefNet masks -> deterministic 48-frame
+quality selection -> audited object crops -> commercial VGGT envelope -> clean and
+masked ReconViaGen carrier candidates -> VGGT/photometric/DA3/MapAnything
+consensus -> screened-Poisson depth-10/depth-11 detail selection -> screened
+graph fit -> odd/even donor validation -> evidence-supported tapered elliptical
+local attachment -> exact-500K feature-preserving export -> clay renders and
+manifest`
 
 The graph accepts one ordinary phone video. HQ geometry, reference cameras,
 registration tools, and research-only models are not accepted by any production
 command.
+
+## Omega detail v2 conditioning
+
+The licensed detail profile does not add a checkpoint, package, or external
+reconstruction backend. It first scores 144 evenly decoded frames using the
+approved BiRefNet foreground, masked sharpness, exposure, clipping, temporal
+coverage, and appearance diversity. The selected 48 frames are then cropped to
+the square padded object region (15% padding); every crop transform and hash is
+retained in the run. This raises effective object resolution for the existing
+fixed-resolution inference stages without changing the customer capture
+contract.
+
+The carrier is selected from two complementary 12-view orbit sets and seeds
+0/1/2. A depth-10 and depth-11 screened-Poisson surface are independently
+probed against a fixed carrier before the non-regressing detail candidate is
+chosen. `verify-run` requires their lineage, transforms, crop evidence,
+pre-export report, import trace, hashes, topology, and silhouette gates; it
+does not treat these fields as advisory.
+
+The remaining 12 `validation_only` views are excluded from consensus evidence
+and fitting. They remain in the persisted envelope for final silhouette and
+donor validation, so they cannot manufacture the surface they evaluate.
 
 ## Runtime layout
 

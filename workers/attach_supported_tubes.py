@@ -111,6 +111,59 @@ def principal_segment_samples(
     return line_samples(origin + low * axis, origin + high * axis, spacing)
 
 
+def principal_axis(points: np.ndarray) -> np.ndarray:
+    """Return a deterministic principal direction for an elongated patch."""
+
+    centered = np.asarray(points, dtype=np.float64) - np.mean(points, axis=0)
+    _, vectors = np.linalg.eigh(centered.T @ centered / len(centered))
+    axis = vectors[:, -1]
+    # Eigenvectors are sign-ambiguous; fixing the dominant coordinate makes the
+    # audited profile reproducible across otherwise identical numerical runs.
+    if axis[int(np.argmax(np.abs(axis)))] < 0:
+        axis = -axis
+    return axis
+
+
+def tapered_elliptical_profile(
+    patch_points: np.ndarray,
+    centerline: np.ndarray,
+    base_radius: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Estimate a tapered elliptical sweep directly from donor-point support.
+
+    The long direction follows the PCA centerline.  For every centerline sample
+    we retain robust transverse evidence from its nearest donor points, bounded
+    around the sampling-derived radius so sparse outliers cannot create a horn.
+    """
+
+    if base_radius <= 0 or len(centerline) < 2:
+        raise ValueError("tapered profile needs a positive radius and centerline")
+    axis = principal_axis(centerline)
+    # Construct a stable orthonormal plane perpendicular to the sweep axis.
+    helper = np.array([1.0, 0.0, 0.0])
+    if abs(float(helper @ axis)) > 0.9:
+        helper = np.array([0.0, 1.0, 0.0])
+    first = helper - axis * float(helper @ axis)
+    first /= np.linalg.norm(first)
+    second = np.cross(axis, first)
+    transverse_basis = np.column_stack((first, second))
+
+    nearest = cKDTree(centerline).query(patch_points, workers=-1)[1]
+    radii = np.empty((len(centerline), 2), dtype=np.float64)
+    fallback = np.array([base_radius, base_radius], dtype=np.float64)
+    for index, sample in enumerate(centerline):
+        offsets = patch_points[nearest == index] - sample
+        if len(offsets) < 2:
+            radii[index] = fallback
+            continue
+        transverse = np.abs(offsets @ transverse_basis)
+        # Median absolute evidence is deliberately conservative; the multiplier
+        # captures the observed band while the bounds reject unsupported bulges.
+        observed = 1.75 * np.median(transverse, axis=0)
+        radii[index] = np.clip(observed, base_radius * 0.45, base_radius * 1.5)
+    return radii, transverse_basis, axis
+
+
 def overlap_anchor(
     donor_anchor: np.ndarray,
     carrier_anchor: np.ndarray,
@@ -198,6 +251,57 @@ def implicit_tube_mesh(points: np.ndarray, radius: float, voxel_size: float):
     return mesh, dimensions
 
 
+def tapered_elliptical_sweep_mesh(
+    centerline: np.ndarray,
+    radii: np.ndarray,
+    transverse_basis: np.ndarray,
+    axis: np.ndarray,
+    voxel_size: float,
+):
+    """Create a watertight local implicit union of tapered elliptical sections."""
+
+    from skimage.measure import marching_cubes
+    import trimesh
+
+    centerline = np.asarray(centerline, dtype=np.float64)
+    radii = np.asarray(radii, dtype=np.float64)
+    if radii.shape != (len(centerline), 2) or np.any(radii <= 0):
+        raise ValueError("elliptical sweep radii must be Nx2 positive values")
+    axial_radius = max(float(np.median(np.linalg.norm(np.diff(centerline, axis=0), axis=1))), voxel_size) * 1.1
+    maximum_radius = float(np.max(radii))
+    padding = maximum_radius + axial_radius + 2.5 * voxel_size
+    low = centerline.min(axis=0) - padding
+    high = centerline.max(axis=0) + padding
+    dimensions = np.ceil((high - low) / voxel_size).astype(np.int64) + 1
+    if int(np.prod(dimensions)) > 12_000_000:
+        raise RuntimeError(f"local elliptical sweep grid is unexpectedly large: {dimensions.tolist()}")
+    indices = np.indices(tuple(dimensions), dtype=np.float32)
+    grid_points = np.moveaxis(indices, 0, -1).reshape(-1, 3) * voxel_size + low
+    _, nearest = cKDTree(centerline).query(grid_points, workers=-1)
+    offset = grid_points - centerline[nearest]
+    longitudinal = offset @ axis
+    cross = offset @ transverse_basis
+    local_radii = radii[nearest]
+    field = (
+        (longitudinal / axial_radius) ** 2
+        + (cross[:, 0] / local_radii[:, 0]) ** 2
+        + (cross[:, 1] / local_radii[:, 1]) ** 2
+    )
+    occupancy = (field <= 1.0).reshape(tuple(dimensions))
+    if not occupancy.any():
+        raise RuntimeError("local elliptical sweep occupancy is empty")
+    vertices, faces, _, _ = marching_cubes(
+        occupancy.astype(np.uint8), level=0.5,
+        spacing=(voxel_size, voxel_size, voxel_size), allow_degenerate=False,
+    )
+    vertices += low
+    mesh = trimesh.Trimesh(vertices, faces, process=True)
+    trimesh.repair.fix_normals(mesh)
+    if not mesh.is_watertight or not mesh.is_winding_consistent:
+        raise RuntimeError("local elliptical sweep failed topology gate")
+    return mesh, dimensions
+
+
 def mesh_metrics(mesh) -> dict[str, object]:
     return {
         "vertices": int(len(mesh.vertices)),
@@ -243,7 +347,7 @@ def main() -> int:
     parser.add_argument("--voxels-per-radius", type=float, default=2.5)
     parser.add_argument(
         "--patch-geometry",
-        choices=("points", "pca_segment"),
+        choices=("points", "pca_segment", "tapered_elliptical"),
         default="points",
         help="union raw point balls or one robust principal-axis segment",
     )
@@ -349,10 +453,13 @@ def main() -> int:
             )
         )
         geometry_points = patch_points
-        if args.patch_geometry == "pca_segment":
+        profile = None
+        if args.patch_geometry in ("pca_segment", "tapered_elliptical"):
             geometry_points = principal_segment_samples(
                 patch_points, radius * 0.55
             )
+        if args.patch_geometry == "tapered_elliptical":
+            profile = tapered_elliptical_profile(patch_points, geometry_points, radius)
         if args.anchor_target == "surface":
             carrier_anchors, donor_to_carrier = closest_surface_points(
                 carrier, geometry_points
@@ -387,11 +494,21 @@ def main() -> int:
                     "bridge_stop": bridge_stop.tolist(),
                 }
             )
-        tube, dimensions = implicit_tube_mesh(
-            np.concatenate((geometry_points, *bridges)),
-            radius,
-            radius / args.voxels_per_radius,
-        )
+        tube_points = np.concatenate((geometry_points, *bridges))
+        if profile is None:
+            tube, dimensions = implicit_tube_mesh(
+                tube_points, radius, radius / args.voxels_per_radius
+            )
+        else:
+            radii, transverse_basis, axis = profile
+            bridge_radii = np.repeat(radii[anchor_indices], [len(bridge) for bridge in bridges], axis=0)
+            tube, dimensions = tapered_elliptical_sweep_mesh(
+                tube_points,
+                np.concatenate((radii, bridge_radii)),
+                transverse_basis,
+                axis,
+                radius / args.voxels_per_radius,
+            )
         local_meshes.append(tube)
         local_radii.append(radius)
         attachment_rows.append(
@@ -402,6 +519,7 @@ def main() -> int:
                 "patch_geometry": args.patch_geometry,
                 "spacing": spacing,
                 "radius": radius,
+                "profile_radii": None if profile is None else profile[0].tolist(),
                 "anchor_gap": float(min(row["gap"] for row in anchor_rows)),
                 "anchor_target": args.anchor_target,
                 "anchor_mode": args.anchor_mode,

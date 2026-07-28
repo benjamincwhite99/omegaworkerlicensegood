@@ -32,6 +32,8 @@ FORBIDDEN_MODULES = frozenset(
 FORBIDDEN_DISTRIBUTIONS = frozenset(
     {"nvdiffrast", "dreamsim", "dust3r", "mast3r", "pi3", "pi3x", "pycolmap"}
 )
+SELECTION_IOU_MINIMUM = 0.869375
+HELD_OUT_IOU_MINIMUM = 0.864585
 
 
 def sha256_file(path: Path) -> str:
@@ -461,6 +463,36 @@ def verify_run(run_dir: Path) -> dict[str, Any]:
     for key in ("selection_iou_median", "held_out_iou_median"):
         if not isinstance(silhouette.get(key), (int, float)):
             failures.append(f"silhouette metric is absent: {key}")
+    if isinstance(silhouette.get("selection_iou_median"), (int, float)) and float(
+        silhouette["selection_iou_median"]
+    ) < SELECTION_IOU_MINIMUM:
+        failures.append("selection silhouette gate failed")
+    if isinstance(silhouette.get("held_out_iou_median"), (int, float)) and float(
+        silhouette["held_out_iou_median"]
+    ) < HELD_OUT_IOU_MINIMUM:
+        failures.append("held-out silhouette gate failed")
+    if manifest.get("schema_version", 1) >= 2:
+        configuration = manifest.get("configuration", {})
+        if configuration.get("quality_profile") != "omega-detail-v2":
+            failures.append("quality profile is absent or not omega-detail-v2")
+        v2_evidence = {
+            "quality frame-selection manifest": lambda name: name == "quality-frame-selection.json",
+            "crop transform manifest": lambda name: name == "crop-manifest.json",
+            "selected crop frames": lambda name: name.startswith("object-crops/") and name.endswith(".png"),
+            "carrier candidate evidence": lambda name: name.startswith("carrier-candidates/") and name.endswith(".ply"),
+            "dual-depth detail evidence": lambda name: name.startswith("detail-probes/") and name.endswith(".json"),
+            "pre-export report": lambda name: name.startswith("final/") and name.endswith(".json"),
+        }
+        for label, predicate in v2_evidence.items():
+            if not any(predicate(name) for name in artifact_names):
+                failures.append(f"required {label} artifact is absent")
     if failures:
         raise RuntimeError("run verification failed: " + "; ".join(failures))
-    return {"schema_version": 1, "status": "succeeded", "run_dir": str(root)}
+    # Echo the validated manifest version.  Returning the old verifier response
+    # schema here made a successfully verified detail-v2 run look like a v1 run
+    # to automation even though the manifest itself was correctly schema v2.
+    return {
+        "schema_version": int(manifest.get("schema_version", 1)),
+        "status": "succeeded",
+        "run_dir": str(root),
+    }

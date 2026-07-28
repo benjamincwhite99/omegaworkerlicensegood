@@ -116,6 +116,43 @@ def test_verify_run_rejects_artifact_path_escape(tmp_path: Path) -> None:
         policy.verify_run(tmp_path)
 
 
+def test_verify_run_enforces_silhouette_gate(tmp_path: Path) -> None:
+    manifest = _valid_manifest(tmp_path)
+    manifest["silhouette"] = {"selection_iou_median": 0.86, "held_out_iou_median": 0.9}
+    (tmp_path / "run-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="selection silhouette gate failed"):
+        policy.verify_run(tmp_path)
+
+
+def test_verify_run_enforces_detail_profile_identity(tmp_path: Path) -> None:
+    manifest = _valid_manifest(tmp_path)
+    manifest["schema_version"] = 2
+    (tmp_path / "run-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="quality profile is absent"):
+        policy.verify_run(tmp_path)
+
+
+def test_verify_run_reports_the_validated_manifest_schema(tmp_path: Path) -> None:
+    manifest = _valid_manifest(tmp_path)
+    manifest["schema_version"] = 2
+    manifest["configuration"]["quality_profile"] = "omega-detail-v2"
+    manifest["configuration_sha256"] = policy.canonical_json_sha256(manifest["configuration"])
+    for relative in (
+        "quality-frame-selection.json",
+        "crop-manifest.json",
+        "object-crops/f_000001.png",
+        "carrier-candidates/proposal_a-seed0.ply",
+        "detail-probes/depth-10.json",
+        "final/pre-export-report.json",
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"v2 evidence")
+        manifest["artifacts"].append({"path": relative, "sha256": policy.sha256_file(path)})
+    (tmp_path / "run-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert policy.verify_run(tmp_path)["schema_version"] == 2
+
+
 def test_model_lock_rejects_noncommercial_variants() -> None:
     payload = policy.MODEL_LOCK_PATH.read_text(encoding="utf-8").lower()
     assert '"id":"facebook/map-anything"' not in payload

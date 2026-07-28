@@ -100,7 +100,7 @@ def adjustment_matrix(
     return result
 
 
-def refinement_mesh(mesh, maximum_faces: int = 20_000):
+def refinement_mesh(mesh, maximum_faces: int = 60_000):
     import open3d as o3d
     import trimesh
 
@@ -183,7 +183,10 @@ def refine_on_selection_silhouettes(
     frames = selection_frames
 
     def fine_score(values: np.ndarray) -> tuple[float, float]:
-        rows = render_iou_rows(proxy, matrix_for(values), frames, render_size=128)
+        # The promotion gate renders at 256px.  Optimize the selection-only
+        # transform at that same raster resolution so quantization cannot
+        # cause a near-threshold final export to regress after a 128px fit.
+        rows = render_iou_rows(proxy, matrix_for(values), frames, render_size=256)
         summary = summarize(rows, "selection")
         return summary["median"], summary["p10"]
 
@@ -193,9 +196,9 @@ def refine_on_selection_silhouettes(
     )
     for round_index, (scale_step, rotation_step, translation_step) in enumerate(
         zip(
-            (0.02, 0.01, 0.005),
-            np.deg2rad((2.0, 1.0, 0.5)),
-            (0.00625, 0.003125, 0.0015625),
+            (0.02, 0.01, 0.005, 0.0025),
+            np.deg2rad((2.0, 1.0, 0.5, 0.25)),
+            (0.00625, 0.003125, 0.0015625, 0.00078125),
             strict=True,
         ),
         start=1,
@@ -239,7 +242,7 @@ def refine_on_selection_silhouettes(
         "scales": parameters[:3].tolist(),
         "rotation_vector_radians": parameters[3:6].tolist(),
         "translation": parameters[6:9].tolist(),
-        "selection_score_128": list(best_score),
+        "selection_score_256": list(best_score),
         "history": history,
     }
 

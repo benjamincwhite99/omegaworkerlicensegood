@@ -54,10 +54,11 @@ def main() -> int:
         o3d.utility.Vector3dVector(mesh.vertices),
         o3d.utility.Vector3iVector(mesh.faces),
     )
-    subdivision_iterations = 0
-    while len(legacy.triangles) < args.target_triangles:
-        legacy = legacy.subdivide_midpoint(number_of_iterations=1)
-        subdivision_iterations += 1
+    if len(legacy.triangles) < args.target_triangles:
+        raise RuntimeError(
+            "detail profile requires an already detailed input mesh; "
+            f"{len(legacy.triangles)} triangles is below {args.target_triangles}"
+        )
     if len(legacy.triangles) > args.target_triangles:
         reduced = legacy.simplify_quadric_decimation(args.target_triangles)
         legacy = reduced
@@ -113,7 +114,7 @@ def main() -> int:
             "target_triangles": args.target_triangles,
             "target_max_extent": args.target_max_extent,
         },
-        "retessellation": {"midpoint_subdivision_iterations": subdivision_iterations},
+        "retessellation": {"midpoint_subdivision_iterations": 0, "detail_generated_by_export": False},
         "repair": {"meshfix_used": meshfix_used},
         "normalization_scale": scale,
         "before": before,

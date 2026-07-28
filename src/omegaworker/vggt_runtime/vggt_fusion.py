@@ -89,7 +89,7 @@ def to_o3d_rgbd(depth: np.ndarray, depth_scale: float = 1.0, depth_trunc: float 
 
 
 def estimate_scene_diag(depths, confidences, extrinsics, intrinsics, conf_cfg: ConfidenceConfig,
-                        max_sample_frames: int = 8):
+                        max_sample_frames: int = 8, existing_masks=None):
     """Bounding-box diagonal of the scene, estimated by unprojecting a
     subsample of frames (vggt_cameras.unproject_depth_map) rather than
     requiring the memory-heavy full point_maps output (Phase 1's optional
@@ -103,7 +103,10 @@ def estimate_scene_diag(depths, confidences, extrinsics, intrinsics, conf_cfg: C
     idx = np.linspace(0, n - 1, min(max_sample_frames, n)).round().astype(int)
     pts = []
     for i in idx:
-        filtered, valid, stats = filter_depth(depths[i], confidences[i], conf_cfg)
+        existing = None if existing_masks is None else existing_masks[i]
+        filtered, valid, stats = filter_depth(
+            depths[i], confidences[i], conf_cfg, existing_mask=existing
+        )
         if stats["frame_rejected"] or not valid.any():
             continue
         ext4 = world_to_camera_for_open3d(extrinsics[i])
@@ -117,7 +120,8 @@ def estimate_scene_diag(depths, confidences, extrinsics, intrinsics, conf_cfg: C
 
 
 def resolve_tsdf_params(depths, confidences, extrinsics, intrinsics,
-                        conf_cfg: ConfidenceConfig, cfg: dict = VGGT_DEFAULTS) -> dict:
+                        conf_cfg: ConfidenceConfig, cfg: dict = VGGT_DEFAULTS,
+                        existing_masks=None) -> dict:
     """Phase 4.3: auto-estimate voxel_length/sdf_trunc/depth_trunc from the
     actual data instead of a fixed constant, mirroring the reasoning (not the
     exact formula) of reconstruction_pipeline.py's _poisson_depth_for, which
@@ -127,7 +131,10 @@ def resolve_tsdf_params(depths, confidences, extrinsics, intrinsics,
     depth_trunc = cfg.get("depth_trunc")
     diag = None
     if voxel_length is None or depth_trunc is None:
-        diag = estimate_scene_diag(depths, confidences, extrinsics, intrinsics, conf_cfg)
+        diag = estimate_scene_diag(
+            depths, confidences, extrinsics, intrinsics, conf_cfg,
+            existing_masks=existing_masks,
+        )
 
     if voxel_length is None:
         # Target ~512 voxels across the scene diagonal. If diag couldn't be
@@ -139,8 +146,9 @@ def resolve_tsdf_params(depths, confidences, extrinsics, intrinsics,
 
     if depth_trunc is None:
         pooled = []
-        for d, c in zip(depths, confidences):
-            filtered, valid, stats = filter_depth(d, c, conf_cfg)
+        masks = existing_masks or [None] * len(depths)
+        for d, c, existing in zip(depths, confidences, masks):
+            filtered, valid, stats = filter_depth(d, c, conf_cfg, existing_mask=existing)
             if not stats["frame_rejected"] and valid.any():
                 pooled.append(filtered[valid])
         depth_trunc = float(np.percentile(np.concatenate(pooled), 99)) if pooled else 1e6
@@ -167,14 +175,19 @@ def integrate_tsdf(depths, confidences, extrinsics, intrinsics, image_hw: tuple,
     import open3d as o3d
 
     conf_cfg = _confidence_config_from_dict(cfg)
-    params = resolve_tsdf_params(depths, confidences, extrinsics, intrinsics, conf_cfg, cfg)
+    existing_masks = existing_masks or [None] * len(depths)
+    if len(existing_masks) != len(depths):
+        raise ValueError("existing mask count must match depth count")
+    params = resolve_tsdf_params(
+        depths, confidences, extrinsics, intrinsics, conf_cfg, cfg,
+        existing_masks=existing_masks,
+    )
     volume = o3d.pipelines.integration.ScalableTSDFVolume(
         voxel_length=params["voxel_length"], sdf_trunc=params["sdf_trunc"],
         color_type=o3d.pipelines.integration.TSDFVolumeColorType.NoColor)
 
     h, w = image_hw
     n_integrated, per_frame = 0, []
-    existing_masks = existing_masks or [None] * len(depths)
     for depth, conf, extr, intr, existing in zip(depths, confidences, extrinsics, intrinsics, existing_masks):
         filtered, valid, stats = filter_depth(depth, conf, conf_cfg, existing_mask=existing)
         per_frame.append(stats)

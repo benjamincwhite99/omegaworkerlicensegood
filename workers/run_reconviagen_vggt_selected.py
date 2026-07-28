@@ -86,6 +86,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--views", type=int, default=12)
     parser.add_argument("--exclude-frame", action="append", default=[])
+    parser.add_argument("--selected-frame", action="append", default=[])
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--sparse-steps", type=int, default=30)
     parser.add_argument("--slat-steps", type=int, default=12)
@@ -118,8 +119,20 @@ def main() -> int:
     if args.views > len(frame_names):
         raise ValueError("requested views exceed non-excluded camera count")
     centers = camera_centers(extrinsics)
-    indices = farthest_point_indices(centers, min(args.views, len(frame_names)))
-    selected_names = [frame_names[index] for index in indices]
+    if args.selected_frame:
+        requested = list(args.selected_frame)
+        if len(requested) != args.views or len(set(requested)) != len(requested):
+            raise ValueError("selected frames must be unique and match --views")
+        unknown = set(requested) - set(frame_names)
+        if unknown:
+            raise ValueError(f"selected frames are not available: {sorted(unknown)}")
+        indices = [frame_names.index(name) for name in requested]
+        selected_names = requested
+        selection_method = "explicit_detail_profile_view_set"
+    else:
+        indices = farthest_point_indices(centers, min(args.views, len(frame_names)))
+        selected_names = [frame_names[index] for index in indices]
+        selection_method = "farthest_point_sampling_on_persisted_vggt_camera_centers"
     paths = [images_dir / name for name in selected_names]
     missing = [str(path) for path in paths if not path.exists()]
     if missing:
@@ -216,7 +229,7 @@ def main() -> int:
             "slat_steps": args.slat_steps,
             "mode": "multidiffusion",
             "low_vram": True,
-            "view_selection": "farthest_point_sampling_on_persisted_vggt_camera_centers",
+            "view_selection": selection_method,
             "selected_indices": indices,
             "selected_frames": selected_names,
             "excluded_frames": sorted(excluded),
